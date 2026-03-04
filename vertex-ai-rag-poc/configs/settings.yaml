@@ -1,0 +1,22 @@
+# Vertex AI RAG PoC configuration
+# Prefer setting PROJECT_ROOT in .env or the runtime environment.
+# If it is not set, this value is used; if this is also omitted, the code falls back
+# to the repository's detected root directory.
+project_root: "E:/AI use case/知识库poc资料/vertex-ai-test/vertex-ai-rag-poc"
+
+gcp:
+  project_id: "your-gcp-project-id"
+  region: "us-central1"
+
+rag:
+  embedding_model: "publishers/google/models/text-embedding-005"
+  chunk_size: 2056
+  chunk_overlap: 400
+  top_k: 10
+  vector_distance_threshold: 0.6
+  generation_model: "gemini-2.5-pro"
+  system_prompt_path: "prompt/system_prompt/rag_version2.txt"
+
+storage:
+  bucket_name: "your-bucket-name"
+  document_prefix: "learning-material-test/Learning Material 2/"
