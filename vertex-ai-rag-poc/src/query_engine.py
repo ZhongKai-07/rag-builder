@@ -24,11 +24,21 @@ class QueryEngine:
     def __init__(self, config: AppConfig, corpus_name: str):
         self.config = config
         self.corpus_name = corpus_name
+        
+        # 1. 组装 Ranking 配置
+        ranking_config = None
+        if getattr(self.config.rag, "enable_ranking", False):
+            ranking_config = rag.Ranking(
+                rank_service=rag.RankService(model_name=self.config.rag.ranking_model)
+            )
+
+        # 2. 将 Ranking 注入全局检索配置
         self.retrieval_config = rag.RagRetrievalConfig(
             top_k=self.config.rag.top_k,
             filter=rag.Filter(
                 vector_distance_threshold=self.config.rag.vector_distance_threshold
             ),
+            ranking=ranking_config,  # 原生集成 Vertex AI Reranker
         )
         self.rag_model = self._build_rag_model()
 
@@ -46,9 +56,8 @@ class QueryEngine:
                     retrieval=rag.Retrieval(
                         source=rag.VertexRagStore(
                             rag_resources=[rag.RagResource(rag_corpus=self.corpus_name)],
-                            rag_retrieval_config=rag.RagRetrievalConfig(
-                                top_k=self.config.rag.top_k
-                            ),
+                            # 3. 此处原为新建的 config，现改为复用全局配置，让大模型 RAG 生成时也具备重排能力
+                            rag_retrieval_config=self.retrieval_config, 
                         )
                     )
                 )

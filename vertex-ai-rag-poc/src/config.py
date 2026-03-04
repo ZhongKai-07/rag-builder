@@ -33,6 +33,10 @@ class RAGConfig:
     generation_model: str = "gemini-2.5-pro"
     system_prompt_path: str = "prompt/system_prompt/rag_version2.txt"
 
+    # --- 新增 Reranking 配置 ---
+    enable_ranking: bool = True
+    ranking_model: str = "semantic-ranker-512@latest"  # 默认支持最大输入 token 为 512 的语义重排模型
+
 
 @dataclass
 class StorageConfig:
