@@ -10,12 +10,15 @@ gcp:
 
 rag:
   embedding_model: "publishers/google/models/text-embedding-005"
-  chunk_size: 2056
-  chunk_overlap: 400
+  chunk_size: 512
+  chunk_overlap: 120
   top_k: 10
-  vector_distance_threshold: 0.6
+  vector_distance_threshold: 0.4
   generation_model: "gemini-2.5-pro"
   system_prompt_path: "prompt/system_prompt/rag_version2.txt"
+  # 新增
+  enable_ranking: true
+  ranking_model: "semantic-ranker-512@latest"
 
 storage:
   bucket_name: "your-bucket-name"
