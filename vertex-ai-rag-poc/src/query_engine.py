@@ -98,32 +98,108 @@ class QueryEngine:
             rag_retrieval_config=self.retrieval_config,
         )
 
-        table = Table(title="Retrieval results", show_lines=True)
-        table.add_column("#", style="cyan", width=3)
-        table.add_column("Chunk", style="white", max_width=80)
-        table.add_column("Distance", style="green", width=12)
+        # Step 1: 收集所有结果及其指标
+        raw_results = []
+        detected_metric_type = "distance"
 
-        results = []
         if response.contexts and response.contexts.contexts:
-            for index, ctx in enumerate(response.contexts.contexts, start=1):
+            # ⚠️ 绝对信任这里的迭代顺序，这是 Reranker 给出的最终排名！
+            for ctx in response.contexts.contexts:
                 text_preview = ctx.text[:200] + "..." if len(ctx.text) > 200 else ctx.text
-                distance = self._first_defined(
-                    getattr(ctx, "distance", None),
-                    getattr(ctx, "score", None),
-                    getattr(ctx, "similarity_score", None),
-                )
-                distance_str = f"{distance:.4f}" if distance is not None else "N/A"
 
-                table.add_row(str(index), text_preview, distance_str)
-                results.append(
-                    {
-                        "text": ctx.text,
-                        "distance": distance,
-                        "source": getattr(ctx, "source_uri", "unknown"),
-                    }
-                )
+                score_value = None
+                score_type = None
+
+                # 优先级探测
+                if hasattr(ctx, "score") and ctx.score is not None:
+                    score_value = ctx.score
+                    score_type = "score"  
+                elif hasattr(ctx, "similarity_score") and ctx.similarity_score is not None:
+                    score_value = ctx.similarity_score
+                    score_type = "similarity"
+                elif hasattr(ctx, "distance") and ctx.distance is not None:
+                    score_value = ctx.distance
+                    score_type = "distance"
+
+                raw_results.append({
+                    "text": ctx.text,
+                    "text_preview": text_preview,
+                    "score": score_value,
+                    "score_type": score_type,
+                    "source": getattr(ctx, "source_uri", "unknown"),
+                })
+
+        # Step 2: 检测主导的指标类型
+        if raw_results:
+            type_counts = {}
+            for r in raw_results:
+                t = r["score_type"]
+                if t:
+                    type_counts[t] = type_counts.get(t, 0) + 1
+            if type_counts:
+                detected_metric_type = max(type_counts, key=type_counts.get)
+
+        # 🚨 彻底删除了 Step 3 的 manual sorting！
+
+        # Step 4: 动态生成表头和内容
+        if detected_metric_type == "distance":
+            metric_col_name = "Distance"
+            # 💡 提示修改：说明这是重排后的顺序，但显示的是原始距离
+            metric_desc = "Original Vector Distance (Items are ordered by Reranker logic)"
+        elif detected_metric_type == "score":
+            metric_col_name = "Score"
+            metric_desc = "Reranker Score (higher = better relevance)"
+        else:
+            metric_col_name = "Score"
+            metric_desc = "Similarity Score (higher = better match)"
+
+        table = Table(title="Retrieval results (Ranked by Vertex AI)", show_lines=True)
+        table.add_column("#", style="cyan", width=3)
+        table.add_column("Chunk", style="white", max_width=70)
+        table.add_column(metric_col_name, style="green", width=12, justify="right")
+        table.add_column("Vector\nQuality", style="yellow", width=10, justify="center")
+
+        # Step 5: 渲染表格
+        results = []
+        for index, r in enumerate(raw_results, start=1):
+            score_value = r["score"]
+            score_type = r["score_type"]
+
+            if score_value is not None:
+                if score_type == "distance":
+                    if score_value <= 0.3:
+                        quality = "[green]Excellent[/]"
+                    elif score_value <= 0.5:
+                        quality = "[green]Good[/]"
+                    elif score_value <= 0.7:
+                        quality = "[yellow]Fair[/]"
+                    else:
+                        quality = "[red]Poor[/]"
+                else:
+                    if score_value >= 0.8:
+                        quality = "[green]Excellent[/]"
+                    elif score_value >= 0.6:
+                        quality = "[green]Good[/]"
+                    elif score_value >= 0.4:
+                        quality = "[yellow]Fair[/]"
+                    else:
+                        quality = "[red]Poor[/]"
+                score_str = f"{score_value:.4f}"
+            else:
+                score_str = "N/A"
+                quality = "[dim]---[/]"
+
+            table.add_row(str(index), r["text_preview"], score_str, quality)
+            results.append({
+                "text": r["text"],
+                "score": score_value,
+                "score_type": score_type,
+                "source": r["source"],
+            })
 
         console.print(table)
+        console.print(f"\n[dim]Metric: {metric_desc}[/]")
+
         return results
 
     def generate(self, query: str) -> str:

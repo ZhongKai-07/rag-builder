@@ -4,7 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a Vertex AI + Gemini RAG (Retrieval-Augmented Generation) knowledge base Proof of Concept (PoC). The system uses Google Cloud Vertex AI RAG Engine with Gemini 2.5 Flash to build an end-to-end RAG knowledge base for document retrieval and AI-powered question answering.
+This is a Vertex AI + Gemini RAG (Retrieval-Augmented Generation) knowledge base Proof of Concept (PoC). The system uses Google Cloud Vertex AI RAG Engine with Gemini 2.5 Pro to build an end-to-end RAG knowledge base for document retrieval and AI-powered question answering.
+
+**Current Status (2026-03-04):**
+- Core RAG pipeline implemented and functional
+- Supports semantic ranking/reranking (semantic-ranker-512@latest)
+- Configuration management via YAML + environment variables + CLI overrides
+- Interactive query session with both retrieval-only and RAG generation modes
+- Sample knowledge base ready at `vertex-ai-rag-poc/data/sample_knowledge.txt`
+
+**To Run:**
+```bash
+cd vertex-ai-rag-poc
+python main.py --project-id YOUR_PROJECT_ID --bucket YOUR_BUCKET_NAME
+```
 
 ## Key Dependencies
 
@@ -66,13 +79,27 @@ python -m tests.test_rag
 
 ## Architecture
 
-The project follows a modular architecture:
+The project follows a modular architecture under `vertex-ai-rag-poc/`:
 
 - **main.py** - Entry point that orchestrates the full RAG pipeline
-- **src/config.py** - Configuration management using dataclasses
-- **src/corpus_manager.py** - RAG corpus lifecycle management (create, import, delete)
-- **src/query_engine.py** - Query engine supporting retrieval-only and RAG generation modes
+- **src/config.py** - Configuration management using dataclasses, loads from YAML first, then applies env var and CLI overrides
+- **src/corpus_manager.py** - RAG corpus lifecycle management (create, import, list, delete)
+- **src/query_engine.py** - Query engine supporting retrieval-only and RAG generation modes, with semantic ranking integration
 - **src/cleanup.py** - Resource cleanup utilities
+- **configs/settings.yaml** - Main configuration file (YAML-based)
+- **data/** - Sample knowledge documents
+- **prompt/system_prompt/** - System prompts for RAG generation (rag_version1.txt, rag_version2.txt)
+- **tests/test_rag.py** - Unit tests
+
+## RAG Configuration
+
+Key settings in `configs/settings.yaml`:
+- `embedding_model`: text-embedding-005
+- `generation_model`: gemini-2.5-pro
+- `chunk_size`: 512 (configurable)
+- `chunk_overlap`: 120 (configurable)
+- `enable_ranking`: true (semantic-reranking enabled)
+- `ranking_model`: semantic-ranker-512@latest
 
 ## Important Notes
 
